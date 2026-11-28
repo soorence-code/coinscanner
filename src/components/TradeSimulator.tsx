@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Calculator, DollarSign, AlertCircle, CheckCircle2, XCircle, Info, Zap } from 'lucide-react';
 import { TradeFeasibility } from '../types';
+import { apiUrl } from '../services/api';
 
 export const TradeSimulator: React.FC = () => {
   const [network, setNetwork] = useState('Solana');
@@ -14,7 +15,7 @@ export const TradeSimulator: React.FC = () => {
   const calculateFeasibility = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/simulate-trade', {
+      const res = await fetch(apiUrl('/api/simulate-trade'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -26,10 +27,63 @@ export const TradeSimulator: React.FC = () => {
           poolLiquidityUsd: poolLiquidity,
         }),
       });
-      const data = await res.json();
-      setResult(data);
-    } catch (err) {
-      console.error('Failed to calculate trade feasibility:', err);
+      if (res.ok) {
+        const data = await res.json();
+        setResult(data);
+        return;
+      }
+      throw new Error('Fallback to local calculation');
+    } catch {
+      // Offline / native APK fallback calculation
+      const netLower = network.toLowerCase();
+      let estGas = 0.05;
+      if (netLower.includes('eth') && !netLower.includes('base')) estGas = 14.5;
+      else if (netLower.includes('bnb') || netLower.includes('bsc')) estGas = 0.25;
+      else if (netLower.includes('solana')) estGas = 0.01;
+      else if (netLower.includes('base')) estGas = 0.03;
+
+      const totalGas = Number((estGas * 2.5).toFixed(2));
+      const dexFee = 0.06;
+      const slip = poolLiquidity < 15000 ? 12 : poolLiquidity < 50000 ? 5 : 2;
+      const taxLoss = Number(((10 * (buyTax + sellTax)) / 100).toFixed(2));
+      const slipLoss = Number(((10 * slip) / 100).toFixed(2));
+      const totalFees = Number((totalGas + dexFee + taxLoss + slipLoss).toFixed(2));
+      const netCap = Math.max(0, Number((10 - totalFees).toFixed(2)));
+      const breakEven = netCap > 0 ? Number((((10 / netCap) - 1) * 100).toFixed(1)) : 999;
+
+      let viable = true;
+      let verdict: TradeFeasibility['verdict'] = 'VIABLE';
+      let rationale = `Low gas network ($${totalGas.toFixed(2)} roundtrip). $10 trade is feasible. Break-even: +${breakEven}%.`;
+
+      if (!dexPoolActive) {
+        viable = false;
+        verdict = 'NO_DEX_LIQUIDITY';
+        rationale = 'No verified tradable DEX pool currently exists.';
+      } else if (buyTax > 10 || sellTax > 10) {
+        viable = false;
+        verdict = 'HONEYPOT_RISK';
+        rationale = `Excessive contract taxes (Buy ${buyTax}%, Sell ${sellTax}%).`;
+      } else if (totalGas >= 4.0) {
+        viable = false;
+        verdict = 'UNFEASIBLE_GAS';
+        rationale = `Gas fees ($${totalGas.toFixed(2)}) consume ${(totalGas * 10).toFixed(0)}% of your $10 capital.`;
+      } else if (slip > 8 || poolLiquidity < 20000) {
+        viable = false;
+        verdict = 'HIGH_SLIPPAGE';
+        rationale = `Pool liquidity is critically thin ($${poolLiquidity.toLocaleString()}), causing >${slip}% slippage.`;
+      }
+
+      setResult({
+        viable,
+        verdict,
+        estimatedGasCostUsd: totalGas,
+        estimatedDEXFeeUsd: dexFee,
+        estimatedSlippagePercent: slip,
+        totalRoundtripFeesUsd: totalFees,
+        netCapitalRemainingUsd: netCap,
+        breakEvenGainPercent: breakEven,
+        rationale,
+      });
     } finally {
       setLoading(false);
     }

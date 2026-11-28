@@ -35,10 +35,11 @@ import {
   sendPushNotification,
 } from './services/notificationService';
 import { generateRefreshedClientReport } from './services/curatedData';
+import { apiUrl, isNativeApp } from './services/api';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>('watchlist');
-  const [isPhoneFrame, setIsPhoneFrame] = useState(true);
+  const [isPhoneFrame, setIsPhoneFrame] = useState(!isNativeApp());
   const [report, setReport] = useState<DailyReport | null>(null);
   const [reportsList, setReportsList] = useState<DailyReport[]>([]);
   const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null);
@@ -69,9 +70,9 @@ export default function App() {
   const fetchData = async () => {
     try {
       const [todayRes, listRes, statusRes] = await Promise.all([
-        fetch('/api/reports/today').catch(() => null),
-        fetch('/api/reports').catch(() => null),
-        fetch('/api/status').catch(() => null),
+        fetch(apiUrl('/api/reports/today')).catch(() => null),
+        fetch(apiUrl('/api/reports')).catch(() => null),
+        fetch(apiUrl('/api/status')).catch(() => null),
       ]);
 
       let hasLoadedToday = false;
@@ -208,7 +209,7 @@ export default function App() {
     setScanning(true);
     setScanMessage('Auditing CEX announcements, DEX pools & social sentiment...');
     try {
-      const res = await fetch('/api/scan', { method: 'POST' });
+      const res = await fetch(apiUrl('/api/scan'), { method: 'POST' });
       const contentType = res.headers.get('content-type') || '';
 
       if (!res.ok || !contentType.includes('application/json')) {
@@ -325,7 +326,7 @@ export default function App() {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-cyan-900/80 to-emerald-900/80 hover:from-cyan-800 hover:to-emerald-800 text-cyan-200 border border-cyan-700/60 transition-colors shadow-sm"
           >
             <Download className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Install on Phone</span>
+            <span>Download APK</span>
           </button>
 
           <button
@@ -387,16 +388,18 @@ export default function App() {
             </div>
           </div>
 
-          {/* Action Buttons: Install & Scan */}
+          {/* Action Buttons: APK / Install & Scan */}
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIsInstallModalOpen(true)}
-              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[#101726] hover:bg-slate-800 text-cyan-300 border border-slate-700 transition-colors shadow-sm"
-              title="Install App on Android Phone"
-            >
-              <Download className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="hidden sm:inline">Install</span>
-            </button>
+            {!isNativeApp() && (
+              <button
+                onClick={() => setIsInstallModalOpen(true)}
+                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 bg-[#101726] hover:bg-slate-800 text-emerald-300 border border-emerald-700/60 transition-colors shadow-sm"
+                title="Download Android APK or Install PWA"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-400" />
+                <span>APK</span>
+              </button>
+            )}
 
             <button
               onClick={triggerDailyScan}

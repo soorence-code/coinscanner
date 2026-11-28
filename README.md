@@ -91,12 +91,32 @@ git push -u origin main
 
 ---
 
-## 📱 Installing on Android Phone
+## 📱 Download & Build Android APK (GitHub → Cloudflare Host)
 
-1. Open your hosted app URL in **Google Chrome** on an Android phone.
-2. Tap the **three dots menu (`⋮`)** in the top right corner of Chrome.
-3. Select **"Install app"** or **"Add to Home screen"**.
-4. Tap **"Install"** to add TokenRadar to your Android home screen and app drawer.
+This project is packaged with **Capacitor Android** (`com.tokenradar.watchlist`) and an automated **GitHub Actions** workflow (`.github/workflows/build-apk.yml`) that compiles a real installable **`TokenRadar.apk`** whenever you push to `main`.
+
+### Step 1: Connect Cloudflare Pages URL to APK Builds (Recommended)
+1. In your GitHub repository, open **Settings → Secrets and variables → Actions → Variables**.
+2. Click **New repository variable**.
+3. Set Name: `CLOUDFLARE_URL` and Value: your live Cloudflare Pages URL (for example `https://tokenradar.pages.dev`).
+4. Optional for Cloudflare Pages web builds: In **Cloudflare Pages → Settings → Environment variables**, set `VITE_GITHUB_REPO` to `yourusername/yourrepo` so the **Download APK** button inside your live website links straight to your latest APK release.
+
+### Step 2: Push to GitHub to Build `TokenRadar.apk`
+```bash
+git add .
+git commit -m "feat: package TokenRadar as downloadable Android APK"
+git push origin main
+```
+- GitHub Actions automatically builds `TokenRadar.apk` (~2 minutes) and publishes it to:
+  - **GitHub Releases**: `https://github.com/<YOUR_USERNAME>/<YOUR_REPO>/releases/latest/download/TokenRadar.apk`
+  - **GitHub Actions Artifacts**: `Actions` tab → latest workflow run → `TokenRadar-APK`
+
+### Step 3: Install `TokenRadar.apk` on Your Android Phone
+1. Open the GitHub Release download link (or scan the QR code inside the app's **Download APK** modal) on your Android phone.
+2. Download `TokenRadar.apk` and tap to open it.
+3. If prompted, enable **Allow from this source / Install unknown apps** for Chrome or Files, then tap **Install**.
+
+*(You can also still install the web app directly from Chrome via **⋮ → Install app** as a PWA.)*
 
 ---
 
